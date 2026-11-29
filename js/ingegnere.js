@@ -83,7 +83,7 @@ Object.assign(ITEMS, {
   braccio_auto: {
     n: 'Braccio raccoglitore',
     t: 'congegno',
-    d: 'Un palo sull’incrocio e un braccio d’ottone: dalle 8 raccoglie le 16 zolle intorno e spedisce tutto alla cassa collegata.'
+    d: 'Un palo sull’incrocio e un braccio d’ottone, con la sua cassa: dalle 8 raccoglie le 16 zolle intorno e mette tutto lì accanto.'
   }
 });
 SWING_TOOLS.chiave = 1; // la chiave fa il suo gesto, come gli altri attrezzi
@@ -310,7 +310,7 @@ const ING_FRASI = [
 const ING_SPIEGA = [
   'Allora, collega: prendi la <b>chiave inglese</b> in mano. Vedrai dei puntini fra le zolle: sono gli <b>incroci</b>.',
   'Gli <b>irrigatori interrati</b> vanno sugli incroci, sotto terra: non rubano posto a nessuna pianta. Alle 7 spuntano, girano e bagnano le zolle intorno, poi rientrano.',
-  'Il <b>braccio raccoglitore</b> va anche lui su un incrocio. Montato, toccalo di nuovo con la chiave e <b>collegalo a una cassa</b>: dalle 8 raccoglie e spedisce tutto lì, lungo il filo di rame.',
+  'Il <b>braccio raccoglitore</b> va anche lui su un incrocio, e arriva con <b>la sua cassa</b>: la metto io lì accanto, appena fuori dalle zolle. Dalle 8 raccoglie e spedisce tutto lì, lungo il filo di rame.',
   'Con la chiave in mano vedi le zolle che ogni congegno copre e i fili. Se cambi idea, lo smonti e torna nello zaino. Niente si rompe. Quasi niente.'
 ];
 FREE_ASK[ING] = async n => {
@@ -446,6 +446,92 @@ function casseVicine(cx, cy) {
     .sort((a, b) => a.d - b.d);
 }
 
+// ---------- la cassa del braccio ----------
+// Ogni braccio ha la sua cassa, accanto al quadrato che raccoglie: nasce quando lo monti (gratis, la porta
+// l'Ingegnere con il braccio). Prima il raccolto finiva nella cassa più vicina, anche a 16 caselle e in mezzo ad altro.
+// Smontando il braccio la cassa sparisce se è vuota; se no resta, come una cassa qualunque.
+const cassaDelBraccio = (st, k) => {
+  const c = autoSt(st)[k],
+    b = c && c.cassa && st.free.built[c.cassa];
+  return b && b.id === 'cassa' && b.braccio === k ? b : null;
+};
+// il posto: la prima casella libera e tua appena fuori dal quadrato di 4×4, la più vicina all'incrocio
+function braccioCassaPosto(m, st, cx, cy) {
+  const A = autoSt(st),
+    libera = (x, y) => {
+      const g = m.get(x, y);
+      return (
+        m.inb(x, y) &&
+        ownedAt(x, y) &&
+        !m.solid(x, y) &&
+        !m.objAt(x, y) &&
+        !st.farm[x + ',' + y] &&
+        !st.free.built[x + ',' + y] &&
+        (g === 1 || g === 12 || g === 2 || g === 11) &&
+        // non nel quadrato di un altro braccio
+        !Object.keys(A).some(q => {
+          if (A[q].t !== 'braccio') return false;
+          const [qx, qy] = q.split(',').map(Number);
+          return x >= qx - 2 && x < qx + 2 && y >= qy - 2 && y < qy + 2;
+        })
+      );
+    },
+    L = [];
+  for (let r = 3; r <= 4; r++)
+    for (let y = cy - r; y < cy + r; y++)
+      for (let x = cx - r; x < cx + r; x++) {
+        if (x >= cx - r + 1 && x < cx + r - 1 && y >= cy - r + 1 && y < cy + r - 1) continue; // solo l'anello
+        if (libera(x, y)) L.push([x, y, r * 100 + Math.hypot(x + 0.5 - cx, y + 0.5 - cy)]);
+      }
+  L.sort((a, b) => a[2] - b[2]);
+  return L.length ? L[0] : null;
+}
+// la mette davvero: nel salvataggio e sulla mappa (senza rifare la Valle)
+function braccioCassaNuova(m, st, k) {
+  const c = autoSt(st)[k];
+  if (!c || c.t !== 'braccio') return null;
+  const [cx, cy] = k.split(',').map(Number),
+    p = braccioCassaPosto(m, st, cx, cy);
+  if (!p) return null;
+  const [x, y] = p,
+    pk = x + ',' + y,
+    b = (st.free.built[pk] = { id: 'cassa', inv: cassaVuota(), braccio: k });
+  c.cassa = pk;
+  c.propria = 1;
+  m.add(OB('built', x, y, placeImg('cassa', b), { act: 'built', bk: pk, bid: 'cassa' }));
+  return pk;
+}
+// chi aveva già dei bracci: una volta, ognuno riceve la sua cassa (se la sua era a più di 4 caselle)
+Ext.on('applyFree', (m, st) => {
+  if (m.id !== 'main' || !isFree(st) || G.visit || !st.free.auto) return;
+  const A = st.free.auto;
+  let fatte = 0;
+  for (const k in A) {
+    const c = A[k];
+    if (c.t !== 'braccio' || c.propria) continue;
+    const [cx, cy] = k.split(',').map(Number),
+      vecchia = c.cassa && st.free.built[c.cassa];
+    if (vecchia && vecchia.id === 'cassa') {
+      const [ax, ay] = c.cassa.split(',').map(Number);
+      if (Math.max(Math.abs(ax + 0.5 - cx), Math.abs(ay + 0.5 - cy)) <= 4) {
+        c.propria = 1;
+        continue;
+      }
+    }
+    if (braccioCassaNuova(m, st, k)) fatte++;
+  }
+  if (fatte && st === G.st && typeof UI !== 'undefined')
+    setTimeout(
+      () =>
+        UI.toast(
+          fatte === 1
+            ? 'L’Ingegnere è passato dai campi: il braccio raccoglitore ha la sua cassa, accanto. Il raccolto va lì.'
+            : `L’Ingegnere è passato dai campi: ognuno dei ${fatte} bracci ha la sua cassa, accanto. Il raccolto va lì.`
+        ),
+      1500
+    );
+});
+
 // ---------- la chiave inglese in mano ----------
 async function chiaveAzione() {
   const st = G.st,
@@ -458,7 +544,9 @@ async function chiaveAzione() {
   if (c) {
     const C = CONGEGNI[c.t],
       scelte = ['Smonta'];
+    const nuova = c.t === 'braccio' && !cassaDelBraccio(st, k);
     if (c.t === 'braccio') scelte.push(c.cassa ? 'Collega a un’altra cassa' : 'Collega a una cassa');
+    if (nuova) scelte.push('Dagli la sua cassa, qui accanto');
     scelte.push('Lascia stare');
     const s = await ask(
       null,
@@ -467,9 +555,24 @@ async function chiaveAzione() {
     );
     if (s === 0) {
       if (!addItem(C.item, 1)) return;
+      const sua = c.t === 'braccio' && cassaDelBraccio(st, k);
+      let resta = false;
+      if (sua) {
+        if ((sua.inv || []).some(Boolean)) {
+          delete sua.braccio;
+          resta = true;
+        } else {
+          delete st.free.built[c.cassa];
+          const o = G.maps.main.objs.find(q => q.kind === 'built' && q.bk === c.cassa);
+          if (o) mapRemove(G.maps.main, o);
+        }
+      }
       delete A[k];
       AU.play('chiave');
-      UI.toast(`${C.n} smontato: è tornato nello zaino.`);
+      UI.toast(
+        `${C.n} smontato: è tornato nello zaino.` +
+          (resta ? ' La sua cassa non era vuota: resta lì, è una cassa come le altre.' : '')
+      );
       NET.save(st);
     } else if (s === 1 && c.t === 'braccio') {
       const L = casseVicine(cx, cy);
@@ -488,6 +591,12 @@ async function chiaveAzione() {
         UI.toast('Collegato: il filo di rame corre fino alla cassa. Dalle 8 ci spedisce il raccolto.');
         NET.save(st);
       }
+    } else if (s === 2 && nuova) {
+      if (!braccioCassaNuova(G.maps.main, st, k))
+        return UI.toast('Intorno al braccio non c’è una casella libera e tua per la cassa.');
+      AU.play('ok');
+      UI.toast('Ecco la sua cassa, accanto al braccio: dalle 8 il raccolto va lì.');
+      NET.save(st);
     }
     return;
   }
@@ -505,7 +614,8 @@ async function chiaveAzione() {
   const [t, C] = miei[s];
   removeItem(C.item, 1);
   A[k] = { t };
-  if (t === 'braccio') {
+  if (t === 'braccio' && !braccioCassaNuova(G.maps.main, st, k)) {
+    // nessun posto libero intorno: come prima, la cassa più vicina
     const L = casseVicine(cx, cy);
     if (L.length) A[k].cassa = L[0].k;
   }
@@ -514,9 +624,11 @@ async function chiaveAzione() {
   if (typeof GESTO !== 'undefined') GESTO.terra(cx * 16, cy * 16 + 2);
   UI.toast(
     t === 'braccio'
-      ? A[k].cassa
-        ? 'Braccio montato e collegato alla cassa più vicina. Dalle 8 raccoglie.'
-        : 'Braccio montato. Costruisci una cassa qui vicino e collegalo con la chiave.'
+      ? A[k].propria
+        ? 'Braccio montato, con la sua cassa accanto: dalle 8 raccoglie e ci mette tutto.'
+        : A[k].cassa
+          ? 'Intorno non c’è posto per la sua cassa: collegato alla cassa più vicina. Dalle 8 raccoglie.'
+          : 'Braccio montato, ma intorno non c’è posto per la sua cassa: libera una casella e collegalo con la chiave.'
       : `${C.n} montato sotto terra. Alle 7 bagna le zolle intorno.`
   );
   // se l'ora è già passata, lavora subito: così lo vedi
