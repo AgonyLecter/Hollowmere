@@ -154,6 +154,7 @@ const GX = (() => {
       coat: r(L.coat),
       cravat: r(L.cravat || '#e8e0cc'),
       shawl: r(L.shawl),
+      fiocco: r(L.fiocco),
       calze: r(L.calze),
       hood: r(L.hood || L.velo)
     };
@@ -314,9 +315,15 @@ const GX = (() => {
       }
     // cappello, cappuccio, velo: la figura di fronte con e senza; i pixel che cambiano sono il capo, e si
     // ingrandiscono sopra la testa del ritratto (vale per ogni cappello, anche quelli che verranno)
-    if ((L.hat && L.hat !== 'none') || L.hood || L.velo) {
+    if ((L.hat && L.hat !== 'none') || L.hood || L.velo || L.fiocco) {
       const con = frame(L, 0, null, 0, false),
-        senza = frame(Object.assign({}, L, { hat: null, hood: null, velo: null }), 0, null, 0, false),
+        senza = frame(
+          Object.assign({}, L, { hat: null, hood: null, velo: null, fiocco: null }),
+          0,
+          null,
+          0,
+          false
+        ),
         fx0 = Math.round(18 - w / 2),
         fy0 = Math.round(14 + (L.kid ? 3 : 0) - 12);
       for (let fy = 0; fy < 54; fy++)
@@ -637,6 +644,27 @@ const GX = (() => {
       for (let X = cx - 2; X <= cx + 1; X++) P.set(X, tTop + 2, C2[X < cx ? 3 : 2]);
       P.set(cx - 1, tTop + 3, C2[3]);
       P.set(cx, tTop + 3, C2[2]);
+    };
+    // ---- il fiocco fra i capelli: due cappi e il nodo, in alto su un lato della testa (dietro, di profilo)
+    const fiocco = () => {
+      if (!L.fiocco) return;
+      const F = R.fiocco,
+        bx = side ? cx - 6 : back ? cx - 5 : cx + 5,
+        by = cy - 7;
+      for (const d of [-1, 1]) {
+        P.set(bx + d * 3, by - 1, F[4]);
+        P.set(bx + d * 2, by - 1, F[3]);
+        P.set(bx + d, by - 1, F[1]);
+        P.set(bx + d * 3, by, F[3]);
+        P.set(bx + d * 2, by, F[2]);
+        P.set(bx + d, by, F[2]);
+        P.set(bx + d * 3, by + 1, F[2]);
+        P.set(bx + d * 2, by + 1, F[1]);
+        P.set(bx + d, by + 2, F[2]);
+      }
+      P.set(bx, by - 1, F[2]);
+      P.set(bx, by, F[4]);
+      P.set(bx, by + 1, F[2]);
     };
     // ---- scialle sulle spalle, con la frangia
     const shawl = () => {
@@ -1349,6 +1377,7 @@ const GX = (() => {
       hair();
       ears();
       hat();
+      fiocco();
       if (alzato) arm(0, false);
     } else if (back) {
       // di spalle, quando le mani scendono davanti al corpo il corpo le copre
@@ -1374,6 +1403,7 @@ const GX = (() => {
       hair();
       cape();
       hat();
+      fiocco();
     } else {
       hairBack();
       cape(true);
@@ -1396,6 +1426,7 @@ const GX = (() => {
       hair();
       if (L.style !== 'long') ears();
       hat();
+      fiocco();
     }
     P.outline();
     // l'alone spettrale: chi ha «aura» ha il contorno chiaro e freddo, come una luce che viene da dentro

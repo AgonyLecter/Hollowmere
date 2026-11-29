@@ -164,5 +164,9 @@ Object.assign(TRAD.en, {
   "Il letto grande. Puoi riposare un po', o dormire fino a domattina.": 'The big bed. You can rest a while, or sleep until morning.',
   'Il letto grande. Dormire?': 'The big bed. Sleep?',
   "Il letto del nonno, con la coperta {0} che gli hai rifatto. Puoi riposare un po', o dormire fino a domattina.": "Grandpa's bed, with the {0} blanket you made for it. You can rest a while, or sleep until morning.",
-  'Il letto del nonno, con la coperta {0} che gli hai rifatto. Dormire?': "Grandpa's bed, with the {0} blanket you made for it. Sleep?"
+  'Il letto del nonno, con la coperta {0} che gli hai rifatto. Dormire?': "Grandpa's bed, with the {0} blanket you made for it. Sleep?",
+  'Fiocco rosso': 'Red bow',
+  'Un fiocco di raso rosso, annodato stretto. Si porta fra i capelli (☰ → Aspetto). Il rosso, qui, è il colore di chi ha detto no.': 'A red satin bow, tied tight. Worn in the hair (☰ → Appearance). Red, here, is the colour of those who said no.',
+  'Sul cuscino c’è un fiocco rosso, annodato stretto. Nessuno sa chi l’ha lasciato. Puoi portarlo fra i capelli (☰ → Aspetto).': 'There is a red bow on the pillow, tied tight. Nobody knows who left it. You can wear it in your hair (☰ → Appearance).',
+  'Fra i capelli': 'In the hair'
 });
