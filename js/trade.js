@@ -157,6 +157,58 @@ const goldTools = () => isFree() && countItem('attrezzi_oro') > 0;
 
 // ---------- mercato del ponte (Firebase: mercato/) ----------
 const MARKET = { list: [], off: null };
+// le offerte che hai messo in vendita (st.free.offerte): quando arriva la notizia di una vendita, si incassa solo
+// se è una di queste, e una volta sola. Prima chiunque poteva mandarti «hai venduto, +1000000 scudi»
+function marketRicorda(st, o) {
+  if (!st.free || !ITEMS[o.item] || !(o.price >= 1)) return;
+  const L = (st.free.offerte = st.free.offerte || []);
+  if (o.id && L.some(x => x.id === o.id)) return;
+  L.push({ id: o.id || '', item: o.item, n: o.n, price: o.price });
+  if (L.length > 60) L.splice(0, L.length - 60);
+}
+function marketIncassa(st, a) {
+  const L = (st.free && st.free.offerte) || [];
+  let i = a.id ? L.findIndex(x => x.id === a.id) : -1;
+  if (i < 0)
+    i = L.findIndex(x => x.item === a.item && x.n === a.n && x.price === a.price && (!a.id || !x.id));
+  if (i < 0) return null;
+  return L.splice(i, 1)[0];
+}
+// la notizia di una vendita: si incassa solo un'offerta tua, una volta, al prezzo che avevi scelto tu
+Ext.avvolgi('inboxApply', function (prossimo, a) {
+  if (!a || a.t !== 'sale') return prossimo(a);
+  const st = G.visit ? G.home : G.st;
+  if (!st || !isFree(st)) return;
+  const o = marketIncassa(st, a);
+  if (!o) return;
+  st.money += o.price;
+  UI.hud();
+  AU.play('coin');
+  UI.toast(
+    `Mercato: ${postaNome(a.from, 'qualcuno')} ha comprato ${o.n} × ${ITEMS[o.item].n}. +${SC(o.price)}`
+  );
+  NET.save(st);
+});
+Ext.on('mpTick', () => {
+  const st = G.visit ? G.home : G.st;
+  if (st && isFree(st) && !st.free.offerteViste && NET.ok && NET.uid) marketRiconosci(st);
+});
+// le offerte messe prima di questo aggiornamento: si riconoscono sul mercato (sono ancora lì, col tuo codice)
+function marketRiconosci(st) {
+  if (!NET.ok || !st || !st.pid || !st.free || st.free.offerteViste) return;
+  st.free.offerteViste = 1;
+  NET.api
+    .get(NET.r('mercato'))
+    .then(s => {
+      const v = s.val() || {};
+      for (const id in v) {
+        const o = v[id];
+        if (o && o.seller === st.pid && !o.buyer)
+          marketRicorda(st, { id, item: o.item, n: o.n, price: o.price });
+      }
+    })
+    .catch(e => rete(e, 'trade'));
+}
 function marketListen() {
   if (!NET.ok || MARKET.off) return;
   const D = NET.api;
@@ -184,7 +236,15 @@ async function marketPost(item, n, price) {
   removeItem(item, n);
   try {
     await NET.own(me.pid);
-    await NET.api.push(NET.r('mercato'), { seller: me.pid, sname: me.name, item, n, price, ts: Date.now() });
+    const ref = await NET.api.push(NET.r('mercato'), {
+      seller: me.pid,
+      sname: me.name,
+      item,
+      n,
+      price,
+      ts: Date.now()
+    });
+    marketRicorda(me, { id: ref && ref.key, item, n, price });
     AU.play('coin');
     UI.toast(`In vendita: ${n} × ${ITEMS[item].n} per ${SC(price)}.`);
     NET.save(me);
@@ -227,7 +287,7 @@ async function marketBuy(o) {
   UI.hud();
   AU.play('coin');
   UI.toast(`Comprato: ${o.n} × ${ITEMS[o.item].n} da ${o.sname}.`);
-  MP.act(o.seller, { t: 'sale', item: o.item, n: o.n, price: o.price, from: st.name });
+  MP.act(o.seller, { t: 'sale', id: o.id, item: o.item, n: o.n, price: o.price, from: st.name });
   D.remove(ref).catch(() => {});
   NET.save(st);
 }

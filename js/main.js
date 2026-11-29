@@ -412,7 +412,10 @@ function safeSpot(st) {
   setPos(p, a, b, 0);
 }
 // ---------- prologo ----------
-async function prologue() {
+function prologue(...a) {
+  return scenaSicura(prologueBase, this, a);
+}
+async function prologueBase() {
   G.cut++;
   const st = G.st;
   st.day = 0;
@@ -773,14 +776,20 @@ async function rest(min, outside) {
     G.cut--;
   }
 }
-async function passOut() {
+function passOut(...a) {
+  return scenaSicura(passOutBase, this, a);
+}
+async function passOutBase() {
   if (G.cut) return;
   G.cut++;
   await narr('Sono le due di notte. Crolli dal sonno dove ti trovi.');
   G.cut--;
   await endDay(true);
 }
-async function caught() {
+function caught(...a) {
+  return scenaSicura(caughtBase, this, a);
+}
+async function caughtBase() {
   const F = G.st.flags;
   F.caughtDay = G.st.day;
   if (G.festaChase) {
@@ -814,7 +823,10 @@ async function caught() {
   G.cut--;
   await endDay(true, true);
 }
-async function gameOver() {
+function gameOver(...a) {
+  return scenaSicura(gameOverBase, this, a);
+}
+async function gameOverBase() {
   G.cut++;
   await UI.fade(1, 500);
   G.scare = 0;
@@ -906,7 +918,10 @@ async function onEnter(id) {
   }
 }
 // ---------- Vespro ----------
-async function vespro() {
+function vespro(...a) {
+  return scenaSicura(vesproBase, this, a);
+}
+async function vesproBase() {
   const st = G.st,
     F = st.flags;
   G.cut++;
@@ -979,7 +994,10 @@ async function vespro() {
   UI.quest();
 }
 // ---------- fine Capitolo I ----------
-async function ch1End() {
+function ch1End(...a) {
+  return scenaSicura(ch1EndBase, this, a);
+}
+async function ch1EndBase() {
   const st = G.st,
     F = st.flags;
   G.cut++;
@@ -1032,7 +1050,10 @@ async function ch1End() {
   await endDay(false, true);
 }
 // ---------- finale Capitolo II ----------
-async function finale() {
+function finale(...a) {
+  return scenaSicura(finaleBase, this, a);
+}
+async function finaleBase() {
   const st = G.st,
     F = st.flags;
   G.cut++;
@@ -1228,16 +1249,29 @@ function updateTitle(dt) {
   G.st.time = 19 * 60 + 10;
   updParts(dt);
 }
+// nel registro una volta per tipo (lo stesso errore a ogni fotogramma riempirebbe tutto)
+const ERR_CICLO = new Set();
+function erroreCiclo(e, dove) {
+  const k = dove + '|' + String((e && e.message) || e);
+  if (ERR_CICLO.has(k)) return;
+  ERR_CICLO.add(k);
+  segnala(e, dove);
+}
 function loop(now) {
   const dt = Math.min(0.05, (now - _last) / 1000);
   _last = now;
   G.t += dt;
+  // aggiornare e disegnare per conto loro: un errore nell'uno non ferma l'altro (prima lo schermo si congelava)
   try {
     if (G.mode === 'game' && G.map) update(dt);
     else if (G.mode === 'title') updateTitle(dt);
+  } catch (e) {
+    erroreCiclo(e, 'update');
+  }
+  try {
     render();
   } catch (e) {
-    console.error(e);
+    erroreCiclo(e, 'render');
   }
   try {
     AU.setMode(chooseMusic());

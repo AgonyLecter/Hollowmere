@@ -131,6 +131,8 @@ Ext.on('fatto', (tipo, n = 1) => {
       v = G.visit || INS.visita;
     if (!h || !v) return;
     MP.act(v.pid, { t: 'insc', tipo, n, day: m.day, from: h.pid, name: h.name });
+    // si ricorda dove hai dato una mano: il premio si accetta solo da lì, una volta (st.free.insDa)
+    if (h.free) (h.free.insDa = h.free.insDa || {})[v.pid] = m.day;
     m.fatto = Math.min(m.obj, m.fatto + n);
     UI.quest();
   } catch (e) {
@@ -173,8 +175,10 @@ Ext.on('posta', a => {
   }
   if (a.t === 'insp') {
     const st = myHome(),
-      n = Math.max(0, Math.min(1000, a.n | 0));
-    if (!st || !n) return true;
+      n = Math.max(0, Math.min(1000, a.n | 0)),
+      da = st && st.free && st.free.insDa;
+    if (!st || !n || !da || da[a.from] == null) return true;
+    delete da[a.from];
     (G.visit ? G.st : st).money += n;
     UI.hud();
     AU.play('coin');

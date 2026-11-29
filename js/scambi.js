@@ -180,7 +180,7 @@ function postaMenu() {
     const st = myHome();
     if (!st || !isFree(st)) return;
     const f = amico(st, a.from);
-    if (!f || (f.uid && a.uid && f.uid !== a.uid)) return;
+    if (!f || (f.uid && f.uid !== a.uid)) return;
     const nm = f.name || a.name || 'Un amico';
     if (a.t === 'dono' && ITEMS[a.item]) {
       const n = Math.max(1, Math.min(999, a.n | 0));

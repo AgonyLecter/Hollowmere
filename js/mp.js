@@ -686,22 +686,18 @@ function inboxApplyBase(a) {
         G.inboxN = {};
       }, 800);
     }
-  } else if (a.t === 'sale' && ITEMS[a.item]) {
-    st.money += +a.price || 0;
-    UI.hud();
-    AU.play('coin');
-    UI.toast(
-      `Mercato: ${a.from || 'qualcuno'} ha comprato ${a.n} × ${ITEMS[a.item].n}. +${SC(+a.price || 0)}`
-    );
-    NET.save(st);
   } else if (a.t === 'invite') {
     inviteReceived(a, st);
     NET.save(st);
   } else if (a.t === 'gift' && ITEMS[a.item]) {
-    st.mailbox.push({ item: a.item, n: a.n || 1, from: a.from || 'Qualcuno' });
-    UI.toast(`${a.from || 'Qualcuno'} ti ha lasciato un regalo nella cassetta delle spedizioni.`);
+    const da = postaNome(a.from, 'Qualcuno');
+    st.mailbox.push({ item: a.item, n: postaN(a.n, 999), from: da });
+    UI.toast(`${da} ti ha lasciato un regalo nella cassetta delle spedizioni.`);
   }
 }
+// quello che arriva dalla posta lo scrive chi manda: i numeri si rifanno interi e dentro i limiti, i nomi testo corto
+const postaN = (v, max) => Math.max(1, Math.min(max, Math.floor(Number(v)) || 1));
+const postaNome = (v, prima) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 20) : prima);
 
 // catena: altri file la avvolgono con Ext.avvolgi('inboxApply', …)
 function inboxApply(...a) {
@@ -726,7 +722,8 @@ function mailboxTake() {
   const left = [],
     presi = [];
   for (const m of st.mailbox) {
-    if (!ITEMS[m.item]) continue;
+    if (!m || !ITEMS[m.item]) continue;
+    m.n = postaN(m.n, 99999); // le cassette dei salvataggi vecchi possono avere quantità rovinate
     if (!addItem(m.item, m.n)) {
       left.push(m);
       continue;

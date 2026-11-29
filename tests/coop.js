@@ -148,7 +148,13 @@ module.exports = async function (t, { browser }) {
     R.pannello = /Bea/.test($('#mbox').textContent) && !!$('#mbox [data-perm]');
     UI.close();
     // l'ospite riceve il premio
-    const prima = st.money;
+    // (solo da chi hai aiutato, e una volta: un premio da chiunque altro, o ripetuto, non conta)
+    let prima = st.money;
+    inboxApply({ t: 'insp', n: 300, from: 'PADRONE', name: 'Ada' });
+    R.premioNonChiesto = st.money - prima;
+    st.free.insDa = { PADRONE: st.day };
+    prima = st.money;
+    inboxApply({ t: 'insp', n: 300, from: 'PADRONE', name: 'Ada' });
     inboxApply({ t: 'insp', n: 300, from: 'PADRONE', name: 'Ada' });
     R.premioRicevuto = st.money - prima;
     PRES_V = null;
@@ -162,7 +168,73 @@ module.exports = async function (t, { browser }) {
   t.true('il padrone ha il suo premio', ins.premioPadrone > 0);
   t.eq('e il premio parte anche per l’amico', ins.premioOspite, 1);
   t.true('nel pannello 👥 c’è chi è presente, con il permesso', ins.pannello);
-  t.eq('l’ospite riceve il premio', ins.premioRicevuto, 300);
+  t.eq('l’ospite riceve il premio, una volta sola', ins.premioRicevuto, 300);
+  t.eq('un premio da chi non hai aiutato non conta', ins.premioNonChiesto, 0);
+  // la posta la scrive chi manda: numeri sbagliati, vendite inventate e doni da sconosciuti non rovinano la partita
+  const posta = await page.evaluate(() => {
+    const R = {},
+      st = G.st;
+    G.visit = null;
+    G.home = null;
+    st.mailbox = [];
+    inboxApply({ t: 'gift', item: 'legna', n: '99', from: 'Bea' });
+    inboxApply({ t: 'gift', item: 'pietra', n: -5, from: { x: 1 } });
+    R.regali = st.mailbox.map(m => typeof m.n + ':' + m.n + ':' + m.from).join(',');
+    const legna0 = countItem('legna');
+    addItem('legna', '5');
+    addItem('legna', 'abc');
+    R.zaino = countItem('legna') - legna0;
+    R.zainoNumero = st.inv.every(x => !x || typeof x.n === 'number');
+    // il mercato: si incassa solo una tua offerta, una volta, al tuo prezzo
+    st.free.offerte = [{ id: 'OFF1', item: 'legna', n: 3, price: 40 }];
+    let m0 = st.money;
+    inboxApply({ t: 'sale', item: 'legna', n: 3, price: 1e400, from: 'Ladro' });
+    inboxApply({ t: 'sale', id: 'FINTA', item: 'oro', n: 1, price: 99999, from: 'Ladro' });
+    R.venditaFinta = st.money - m0;
+    m0 = st.money;
+    inboxApply({ t: 'sale', id: 'OFF1', item: 'legna', n: 3, price: 99999, from: 'Bea' });
+    inboxApply({ t: 'sale', id: 'OFF1', item: 'legna', n: 3, price: 40, from: 'Bea' });
+    R.vendita = st.money - m0;
+    // scudi dati «al volo» da chi non hai mai incontrato
+    m0 = st.money;
+    inboxApply({ t: 'scudi', diretto: 1, n: 1000000, from: 'SCONOSCIUTO', name: 'X' });
+    R.scudiSconosciuto = st.money - m0;
+    return R;
+  });
+  t.eq(
+    'un regalo con una quantità scritta male entra come numero (o come 1)',
+    posta.regali,
+    'number:99:Bea,number:1:Qualcuno'
+  );
+  t.true('lo zaino resta di numeri', posta.zaino === 5 && posta.zainoNumero);
+  t.eq('una vendita che non è una tua offerta non dà niente', posta.venditaFinta, 0);
+  t.eq('la tua offerta venduta si incassa una volta, al tuo prezzo', posta.vendita, 40);
+  t.eq('gli scudi «dati al volo» da chi non hai incontrato non arrivano', posta.scudiSconosciuto, 0);
+  // una scena che si rompe a metà non lascia il gioco fermo
+  const scena = await page.evaluate(async () => {
+    const c0 = G.cut,
+      seg = window.segnala,
+      visti = [];
+    window.segnala = (e, d) => visti.push(d);
+    try {
+      await scenaSicura(
+        async function provaBase() {
+          G.cut++;
+          await sleep(10);
+          throw new Error('rotta');
+        },
+        null,
+        []
+      );
+    } finally {
+      window.segnala = seg;
+    }
+    return { libero: G.cut === c0, registro: visti.join() };
+  });
+  t.true(
+    'una scena che si rompe a metà: il gioco si sblocca e l’errore va nel registro',
+    scena.libero && scena.registro === 'scena · prova'
+  );
   t.eq('cooperativo: nessun errore', errors.join('\n'), '');
   await page.close();
 };

@@ -502,7 +502,10 @@ async function woodRun(id) {
     }
   } else if (id === 's6') await treeScene();
 }
-async function treeScene() {
+function treeScene(...a) {
+  return scenaSicura(treeSceneBase, this, a);
+}
+async function treeSceneBase() {
   const st = G.st,
     F = st.flags;
   G.cutMusic = 'silent';

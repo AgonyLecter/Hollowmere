@@ -296,6 +296,11 @@ let OWN_LAST = null,
   OWN_T = 0,
   OWN_SAVE = 0,
   COOP_NOTE = 0;
+// chi hai incontrato in questa sessione (i doni dati al volo arrivano anche quando si è già allontanato)
+const INCONTRATI = new Set();
+Ext.on('mpTick', () => {
+  if (G.others) for (const pid in G.others) INCONTRATI.add(pid);
+});
 {
   Ext.avvolgi('inboxApply', function (prossimo, a) {
     if (!a) return;
@@ -314,7 +319,7 @@ let OWN_LAST = null,
       const st = myHome();
       if (!st || !isFree(st) || !a.k || !Array.isArray(a.ops)) return;
       const f = (st.mpFriends || []).find(x => x.pid === a.from);
-      if (!f || !f.coop || (f.uid && a.uid && f.uid !== a.uid)) return;
+      if (!f || !f.coop || (f.uid && f.uid !== a.uid)) return;
       const ack = (st.free.coopAck = st.free.coopAck || {});
       if (!(a.seq > (ack[a.from] || 0))) return;
       ack[a.from] = a.seq;
@@ -336,7 +341,7 @@ let OWN_LAST = null,
       const st = myHome();
       if (!st || !isFree(st) || !a.p) return;
       const f = (st.mpFriends || []).find(x => x.pid === a.from);
-      if (!f || !f.coop || (f.uid && a.uid && f.uid !== a.uid)) return;
+      if (!f || !f.coop || (f.uid && f.uid !== a.uid)) return;
       const P = a.p,
         B = st.free.built || {};
       if (P.built)
@@ -359,6 +364,10 @@ let OWN_LAST = null,
     if ((a.t === 'dono' || a.t === 'scudi') && a.diretto) {
       const st = myHome();
       if (!st) return;
+      // solo da chi hai davvero incontrato (in questa sessione) o da un amico: non da chiunque conosca il tuo codice
+      const amico = (st.mpFriends || []).find(x => x.pid === a.from);
+      if (!INCONTRATI.has(a.from) && !amico) return;
+      if (amico && amico.uid && amico.uid !== a.uid) return;
       const nm = a.name || (G.others && G.others[a.from] && G.others[a.from].name) || 'Qualcuno';
       if (a.t === 'scudi') {
         const n = Math.max(1, Math.min(1000000, a.n | 0));

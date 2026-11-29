@@ -139,6 +139,10 @@ function addItem(id, n = 1) {
 }
 // tutto o niente: le pile uguali si uniscono; gli attrezzi no, ognuno occupa il suo posto
 function addItemBase(id, n = 1) {
+  // una quantità che non è un numero intero positivo (dalla posta può arrivare di tutto: "99", -5, 1e400) non
+  // entra: prima una stringa diventava una pila «199» e rovinava lo zaino
+  n = Math.min(99999, Math.floor(Number(n)));
+  if (!(n >= 1) || !ITEMS[id]) return true;
   const inv = G.st.inv,
     tool = ITEMS[id] && ITEMS[id].t === 'tool',
     s = !tool && inv.find(s => s && s.id === id);

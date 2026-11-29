@@ -840,3 +840,19 @@ const UI = {
     clearInterval(this._tt);
   }
 };
+
+// una scena della storia: se qualcosa si rompe a metà, il gioco non resta fermo per sempre (prima il personaggio
+// non si muoveva più finché non si ricaricava la pagina). G.cut torna com'era, lo schermo si riaccende, la musica
+// riparte, e l'errore finisce nel registro (Menu → Salvataggio)
+async function scenaSicura(fn, self, a) {
+  const c0 = G.cut;
+  try {
+    return await fn.apply(self, a);
+  } catch (e) {
+    segnala(e, 'scena · ' + fn.name.replace(/Base$/, ''));
+    G.cut = c0;
+    G.cutMusic = null;
+    G.shake = 0;
+    UI.fade(0, 300).catch(atteso);
+  }
+}

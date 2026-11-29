@@ -216,7 +216,7 @@ function coopRekey(st, from, to) {
     const st = myHome();
     if (!st || !isFree(st)) return;
     const f = (st.mpFriends || []).find(x => x.pid === a.from);
-    if (!f || !f.coop || (f.uid && a.uid && f.uid !== a.uid)) return; // solo gli amici col permesso
+    if (!f || !f.coop || (f.uid && f.uid !== a.uid)) return; // solo gli amici col permesso
     const W2 = st.free,
       nm = a.name || f.name,
       back = d => {
