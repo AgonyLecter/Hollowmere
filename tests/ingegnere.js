@@ -312,6 +312,8 @@ module.exports = async function (t, { browser }) {
   t.true('con «una cosa sola» lascia il resto', solo.rapaFerma);
   t.true('e porta solo quella', solo.patataVia);
   t.true('con la cassa d’arrivo piena si ferma, senza perdere niente', solo.pieno);
+  // finito il giro, il robottino torna al suo posto (qui lo si rimette subito lì)
+  await page.evaluate(() => (ROBOT_ANIM.length = 0));
   await programma();
   await scegli('Smonta');
   const viaRobot = await page.evaluate(() => !G.st.free.robot.length && countItem('robot_auto') === 1);
