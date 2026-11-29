@@ -73,7 +73,15 @@ function updTick() {
         st.px = tx;
         st.py = ty;
         st.dir = G.player.dir;
-        LS.set(isFree(st) ? 'hm_free' : 'hm_save', JSON.stringify(Object.assign(st, { ts: Date.now() })));
+        // in visita G.st è il villaggio dell'amico: il proprio lo salva NET.save (G.home). E se la partita aperta non
+        // è ancora stata confrontata con quella online, l'ora non si sposta avanti (non deve passare per «la più nuova»)
+        const b = NET.base,
+          inSospeso = b && b.pid === st.pid && !b.ok;
+        if (!G.visit)
+          LS.set(
+            isFree(st) ? 'hm_free' : 'hm_save',
+            JSON.stringify(inSospeso ? st : Object.assign(st, { ts: Date.now() }))
+          );
         try {
           await Promise.race([NET.save(st), sleep(3000)]);
         } catch (e) {

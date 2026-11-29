@@ -233,6 +233,9 @@ const NET = {
     LS.set(isFree(st) ? 'hm_free' : 'hm_save', JSON.stringify(st));
     if (st.pid) LS.set('hm_pid', st.pid);
     if (!this.ok || !st.pid) return;
+    if (!(await this.controllaOnline(st))) return;
+    st.tsOnline = st.ts;
+    LS.set(isFree(st) ? 'hm_free' : 'hm_save', JSON.stringify(st));
     let mine = await this.own(st.pid);
     // un villaggio della Valle registrato a un'altra identità (chiave di recupero persa): ne apriamo uno nuovo, così il giocatore torna visibile a tutti
     if (
@@ -288,14 +291,74 @@ const NET = {
     }
   },
   async load(pid) {
+    this.loadErr = null;
     if (!this.ok) return null;
     try {
       const s = await this.api.get(this.r('players/' + pid));
       const v = s.val();
       return v && v.save ? unpackSave(v.save) : null;
     } catch (e) {
+      // «non c'è» e «non sono riuscito a guardare» sono cose diverse: chi carica deve saperlo
+      this.loadErr = (e && (e.code || e.message)) || 'errore';
       return null;
     }
+  },
+  // aspetta che la connessione si decida (collegati, oppure offline), al massimo ms: «Continua» premuto subito
+  // dopo l'apertura non deve scegliere il salvataggio prima di aver potuto guardare quello online
+  async attendi(ms = 10000) {
+    const fine = performance.now() + ms;
+    while (!this.ok && !this.netErr && performance.now() < fine) await sleep(150);
+    return this.ok;
+  },
+  // la partita appena aperta (pid e ora del salvataggio): prima di scrivere online la prima volta, si controlla che
+  // lì non ci sia una partita più nuova (giocata da un altro dispositivo, o da qui mentre il salvataggio locale
+  // non riusciva). Prima la copia vecchia la sovrascriveva, e la partita più nuova spariva
+  // (st.tsOnline: l'ora dell'ultima versione di questa partita scritta online. Se online c'è qualcosa di più nuovo,
+  // vuol dire che la partita è andata avanti altrove: allora si chiede, invece di sovrascrivere)
+  aperta(st) {
+    this.base = st && st.pid ? { pid: st.pid, ts: st.tsOnline || st.ts || 0, ok: false } : null;
+  },
+  async controllaOnline(st) {
+    const b = this.base;
+    if (!b || b.pid !== st.pid || b.ok) return true;
+    if (b.attesa) return false;
+    b.attesa = 1;
+    try {
+      const r = await this.load(st.pid);
+      if (this.loadErr) return false; // non si è potuto guardare: si riprova al prossimo salvataggio
+      if (!r || !((r.ts || 0) > b.ts)) {
+        b.ok = true;
+        return true;
+      }
+      return await this.conflitto(st, r);
+    } finally {
+      b.attesa = 0;
+    }
+  },
+  async conflitto(st, r) {
+    const b = this.base,
+      quando = t => new Date(t).toLocaleString();
+    while (G.cut || UI.busy()) await sleep(300);
+    G.cut++;
+    let c = 0;
+    try {
+      c = await ask(
+        null,
+        `Attenzione: online c'è una partita più recente di questa (giorno ${r.day}, salvata il ${quando(r.ts)}). Su questo dispositivo hai il giorno ${st.day}. Quale tieni?`,
+        ['Carica quella online (consigliato)', 'Tieni questa e sovrascrivi quella online']
+      );
+    } finally {
+      G.cut--;
+    }
+    if (c === 1) {
+      b.ok = true;
+      return true;
+    }
+    LS.set(isFree(r) ? 'hm_free' : 'hm_save', JSON.stringify(r));
+    this.aperta(r);
+    this.base.ok = true;
+    startFrom(r);
+    return false;
   },
   async register(name) {
     if (!this.ok) return;

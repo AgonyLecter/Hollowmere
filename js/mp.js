@@ -722,7 +722,11 @@ function mailboxTake() {
   const left = [],
     presi = [];
   for (const m of st.mailbox) {
-    if (!m || !ITEMS[m.item]) continue;
+    if (!m) continue;
+    if (!ITEMS[m.item]) {
+      left.push(m); // un oggetto che il gioco non conosce ancora (una missione non ancora arrivata): aspetta
+      continue;
+    }
     m.n = postaN(m.n, 99999); // le cassette dei salvataggi vecchi possono avere quantità rovinate
     if (!addItem(m.item, m.n)) {
       left.push(m);

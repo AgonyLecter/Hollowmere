@@ -15,7 +15,14 @@ const cassaVuota = () => Array(CASSA_POSTI).fill(null);
 // e, se il primo è vuoto, la trasforma in un oggetto {"3": …}. Tutto quello che arriva da fuori o da un
 // salvataggio vecchio passa da qui: torna una lista di esattamente n posti, con pile valide nella loro casella.
 // Niente si perde: quello che non trova posto va nella cassetta delle spedizioni (avanzi).
+// gli oggetti delle missioni (m_…) nascono quando arrivano le missioni da internet, cioè dopo il caricamento:
+// intanto hanno un nome provvisorio, altrimenti a ogni riavvio sparivano da zaino e casse (missions.js li rinomina)
+function missioneSegnaposto(id) {
+  if (typeof id === 'string' && /^m_/.test(id) && !ITEMS[id])
+    ITEMS[id] = { n: 'Oggetto smarrito', t: 'key', d: 'Va riportato a chi l’ha perso.' };
+}
 function pilaSana(s) {
+  if (s && typeof s === 'object') missioneSegnaposto(s.id);
   if (!s || typeof s !== 'object' || !ITEMS[s.id]) return null;
   const n = Math.floor(+s.n);
   return n >= 1 ? { id: s.id, n } : null;

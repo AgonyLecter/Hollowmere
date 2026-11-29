@@ -26,10 +26,7 @@ const TITLE = {
     } catch (e) {
       segnala(e, 'main');
     }
-    if (NET.ok && st && st.pid) {
-      const r = await NET.load(st.pid);
-      if (r && (r.ts || 0) > (st.ts || 0)) st = r;
-    }
+    st = await piuRecente(st, false);
     if (!st) {
       UI.toast('Nessun salvataggio trovato.');
       return;
@@ -128,10 +125,7 @@ const TITLE = {
     } catch (e) {
       segnala(e, 'main');
     }
-    if (NET.ok && st && st.pid) {
-      const r = await NET.load(st.pid);
-      if (r && r.free && (r.ts || 0) > (st.ts || 0)) st = r;
-    }
+    st = await piuRecente(st, true);
     if (st && st.free) {
       startFrom(st);
       return;
@@ -252,11 +246,24 @@ function migrate(st) {
   }
   return st;
 } // nella Valle gli oggetti della storia non ritornano da soli
+// fra il salvataggio di questo dispositivo e quello online, il più recente. Se la connessione non è ancora pronta
+// (Continua premuto appena aperto il gioco) la si aspetta un poco, invece di scegliere alla cieca
+async function piuRecente(st, valle) {
+  if (!st || !st.pid) return st;
+  if (!NET.ok && !NET.netErr) {
+    UI.toast('Mi collego alla Valle…');
+    await NET.attendi(10000);
+  }
+  if (!NET.ok) return st;
+  const r = await NET.load(st.pid);
+  return r && (!valle || r.free) && (r.ts || 0) > (st.ts || 0) ? r : st;
+}
 async function startFrom(st) {
   G.coach = null;
   G.amb = null;
   UI.hideTitle();
   await UI.fade(1, 400);
+  NET.aperta(st);
   G.st = migrate(st);
   applyUpgrades();
   G.festaDark = false;

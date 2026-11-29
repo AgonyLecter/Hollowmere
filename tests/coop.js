@@ -235,6 +235,91 @@ module.exports = async function (t, { browser }) {
     'una scena che si rompe a metà: il gioco si sblocca e l’errore va nel registro',
     scena.libero && scena.registro === 'scena · prova'
   );
+  // la partita online più nuova non si perde: «Continua» aspetta la connessione, e una copia vecchia non la sovrascrive
+  const sync = await page.evaluate(async () => {
+    const R = {},
+      salva = {
+        ok: NET.ok,
+        netErr: NET.netErr,
+        load: NET.load,
+        own: NET.own,
+        api: NET.api,
+        r: NET.r,
+        scheda: NET.scheda
+      },
+      pub = MP.publish,
+      say = UI.say,
+      sf = window.startFrom,
+      scritti = [],
+      chiesto = [];
+    let risposta = 1,
+      caricata = null;
+    const st = G.st,
+      copia = (x, o) => Object.assign(JSON.parse(JSON.stringify(x)), o),
+      t0 = Date.now();
+    const vecchia = copia(st, { ts: t0 - 50000, tsOnline: t0 - 60000, day: 5 }),
+      nuova = copia(st, { ts: t0 - 10000, tsOnline: t0 - 10000, day: 9 });
+    NET.load = async () => nuova;
+    NET.own = async () => true;
+    NET.r = p => p;
+    NET.api = { set: async (r, v) => scritti.push(r) };
+    NET.scheda = async () => {};
+    MP.publish = () => {};
+    UI.say = (id, txt, mood, opts) => {
+      chiesto.push(txt);
+      return Promise.resolve(Array.isArray(opts) ? risposta : 0);
+    };
+    window.startFrom = x => (caricata = x);
+    const modo = G.mode;
+    G.mode = 'prova'; // il ciclo di gioco non tocca la rete finta
+    try {
+      // Continua premuto prima della connessione: si aspetta, e vince la partita online più nuova
+      NET.ok = false;
+      NET.netErr = null;
+      setTimeout(() => (NET.ok = true), 400);
+      R.scelta = (await piuRecente(copia(vecchia), true)).day;
+      // la copia vecchia aperta (offline): al primo salvataggio online si chiede, e se la tieni la si scrive
+      NET.aperta(vecchia);
+      await NET.save(copia(vecchia));
+      R.chiesto = chiesto.some(x => /più recente/.test(x));
+      R.scrittaSeTieni = scritti.some(x => /^players\//.test(x));
+      // se scegli quella online: niente sovrascrittura, si carica quella
+      scritti.length = 0;
+      chiesto.length = 0;
+      risposta = 0;
+      NET.aperta(vecchia);
+      await NET.save(copia(vecchia));
+      R.nonScritta = !scritti.some(x => /^players\//.test(x));
+      R.caricata = caricata && caricata.day;
+      // la stessa partita, già allineata con quella online: nessuna domanda
+      chiesto.length = 0;
+      NET.aperta(nuova);
+      await NET.save(copia(nuova));
+      R.senzaDomande = chiesto.length === 0;
+    } finally {
+      Object.assign(NET, salva);
+      MP.publish = pub;
+      UI.say = say;
+      window.startFrom = sf;
+      NET.base = null;
+      G.mode = modo;
+    }
+    return R;
+  });
+  t.eq(
+    '«Continua» premuto prima della connessione: aspetta, e carica la partita online più nuova',
+    sync.scelta,
+    9
+  );
+  t.true(
+    'una copia più vecchia di quella online chiede prima di sovrascrivere',
+    sync.chiesto && sync.scrittaSeTieni
+  );
+  t.true(
+    'scegliendo quella online, non si sovrascrive e si carica quella',
+    sync.nonScritta && sync.caricata === 9
+  );
+  t.true('se è la stessa partita, nessuna domanda', sync.senzaDomande);
   t.eq('cooperativo: nessun errore', errors.join('\n'), '');
   await page.close();
 };
