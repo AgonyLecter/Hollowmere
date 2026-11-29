@@ -173,7 +173,8 @@ const Wiki = {
     // dove si trova ogni oggetto (per la scheda oggetti)
     const fonti = {};
     const F = (k, t) => (fonti[k] = fonti[k] || new Set()).add(t);
-    for (const [k, v] of Object.entries(I)) if (v.t === 'seed') F(k, 'Agatha (in stagione)');
+    for (const [k, v] of Object.entries(I))
+      if (v.t === 'seed') F(k, v.selv ? 'falce sulle erbe spontanee' : 'Agatha (in stagione)');
     for (const k of D.MERC_STOCK) F(k, 'carro del cocchiere');
     for (const r of D.RES_POOL) for (const [x] of r.shop) F(x, 'bottega di ' + N[r.id].split(' ')[0]);
     for (const [x] of D.DECOR_SHOP) F(x, 'arredi di Agatha');

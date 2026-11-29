@@ -45,6 +45,7 @@ function serraCassa(st, k, b) {
   const ck = cassaSerraK(b);
   let c = st.free.built[ck];
   if (!c || c.id !== 'cassa') c = st.free.built[ck] = { id: 'cassa', inv: cassaVuota(), serra: k };
+  c.serra = k; // una serra spostata ritrova la sua cassa
   if (!Array.isArray(c.inv)) c.inv = cassaVuota();
   return c;
 }

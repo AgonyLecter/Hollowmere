@@ -714,7 +714,7 @@ for (const [id, f] of Object.entries(NAT_FRUIT)) {
 JUICY.push('uva', 'melograno', 'nespole', 'gelsi', 'cachi', 'lamponi', 'corbezzoli', 'cotogne', 'prugnole');
 for (const s of [0, 1, 2, 3]) for (const id of NAT_WILD[s]) if (!WILD[s].includes(id)) WILD[s].push(id);
 for (const [id, w] of Object.entries(NAT_WILD_ITEMS)) {
-  ITEMS[id] = { n: w.n, t: 'crop', v: w.v, ...(w.d ? { d: w.d } : {}) };
+  ITEMS[id] = { n: w.n, t: 'crop', v: w.v, ...(w.d ? { d: w.d } : {}), ...(w.raro ? { raro: 1 } : {}) };
   PL[id] = w.pl;
   SG[id] = w.sg;
   FAV_VAL[id] = w.v;

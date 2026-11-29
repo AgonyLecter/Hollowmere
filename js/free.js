@@ -611,6 +611,28 @@ function freeMorning(st) {
   return v;
 }
 
+// ---------- gli edifici che salgono di livello (serra, mulino, silos, pozzo) ----------
+// Raccolti nello zaino (col piccone o dalla modalità costruzione) non dimenticano livello, migliorie e, per la serra,
+// le zolle e il loro posto oltre SERRA_OX: tutto aspetta in st.free.edificiRiposti e torna quando li ripiazzi.
+// Prima un edificio rimesso giù ripartiva dal livello 1 e le zolle delle aiuole in più restavano nella serra
+// senza bordo, come terra di un campo qualunque.
+const edificioCheSale = id => !!(ITEMS[id] && ITEMS[id].livelli); // segnati da costruire.js
+function edificioRiposto(st, b) {
+  if (!b || !edificioCheSale(b.id)) return;
+  const R = (st.free.edificiRiposti = st.free.edificiRiposti || {}),
+    d = Object.assign({}, b);
+  delete d.carry;
+  (R[b.id] = R[b.id] || []).push(d);
+}
+function edificioRipreso(st, d) {
+  const R = st.free.edificiRiposti,
+    L = R && R[d.id];
+  if (!L || !L.length) return d;
+  Object.assign(d, L.shift(), { id: d.id });
+  if (!L.length) delete R[d.id];
+  return d;
+}
+
 // ---------- azioni con gli attrezzi ----------
 G.hits = {};
 function hitFx(x, y, col) {
@@ -645,6 +667,8 @@ function freeActBase(fx, fy) {
           uovo: ['uovo', 1]
         }[t];
     if (!addItem(got[0], got[1])) return true;
+    // punto di estensione: un'erba spontanea raccolta (id, attrezzo in mano, casella)
+    if (t.startsWith('w_')) Ext.run('raccoltoSelvatico', got[0], id, fx, fy);
     if (
       t.startsWith('w_') &&
       (skLv('racc') >= 8 || (typeof buffOn === 'function' && buffOn('raccolta'))) &&
@@ -797,6 +821,7 @@ function freeActBase(fx, fy) {
         return true;
       }
       if (!addItem(b.id, 1)) return true;
+      edificioRiposto(st, b);
       delete W2.built[o.bk];
       mapRemove(m, o);
       if (b.id === 'lampione')
@@ -855,7 +880,7 @@ function freeActBase(fx, fy) {
       UI.toast(`Serve un prato libero di ${ITEMS[id].size.join('×')} caselle, davanti a te.`);
       return true;
     }
-    W2.built[k] = { id };
+    W2.built[k] = edificioRipreso(st, { id });
     removeItem(id, 1);
     addBigBuilt(m, k, W2.built[k]);
     Dialoghi.evento('costruzione', { item: id });
@@ -1186,7 +1211,8 @@ function freeAimOk(it, tx, ty) {
         (o.kind === 'built' && PLACE_TOOL[o.bid] === 'piccone'))
     );
   if (id === 'pala') return shovelAimOk(tx, ty);
-  if (id === 'falce') return ciuffiIn(m, tx, ty).length > 0;
+  if (id === 'falce')
+    return ciuffiIn(m, tx, ty).length > 0 || !!(o && o.kind === 'debris' && /^w_/.test(o.dt || ''));
   if (id === 'lastre') {
     const g = m.get(tx, ty);
     return !!ownedAt(tx, ty) && !o && !st.farm[fkey(tx, ty)] && (g === 1 || g === 12 || g === 2);
