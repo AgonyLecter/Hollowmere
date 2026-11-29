@@ -160,5 +160,9 @@ Object.assign(TRAD.en, {
   'finito per oggi': 'sold out for today',
   Minerali: 'Ores',
   Soffia: 'Blow',
-  Gira: 'Turn'
+  Gira: 'Turn',
+  "Il letto grande. Puoi riposare un po', o dormire fino a domattina.": 'The big bed. You can rest a while, or sleep until morning.',
+  'Il letto grande. Dormire?': 'The big bed. Sleep?',
+  "Il letto del nonno, con la coperta {0} che gli hai rifatto. Puoi riposare un po', o dormire fino a domattina.": "Grandpa's bed, with the {0} blanket you made for it. You can rest a while, or sleep until morning.",
+  'Il letto del nonno, con la coperta {0} che gli hai rifatto. Dormire?': "Grandpa's bed, with the {0} blanket you made for it. Sleep?"
 });

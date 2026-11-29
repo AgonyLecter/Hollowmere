@@ -175,6 +175,39 @@ module.exports = async function (t, { browser }) {
     casa.col === 'blu' && casa.img
   );
   t.true('il camino spostabile si porta dietro fuoco e luce', !!casa.fuoco);
+  // a letto: le parole seguono la coperta rifatta (non più «coperte gialle»), e il letto grande è il letto grande
+  const aLetto = await page.evaluate(async () => {
+    const st = G.st,
+      col = st.free.lettoCol,
+      ora = st.time,
+      say = UI.say,
+      detti = [];
+    UI.say = (id, t, mood, opts) => {
+      detti.push(t);
+      return Promise.resolve(Array.isArray(opts) ? opts.length - 1 : 0);
+    };
+    try {
+      st.time = 19 * 60;
+      const letto = { fid: 'letto_nonno' };
+      await ACT.bed(lettoAct(letto));
+      st.free.lettoCol = null;
+      await ACT.bed(lettoAct(letto));
+      await ACT.bed(lettoAct({ fid: 'letto' }));
+    } finally {
+      UI.say = say;
+      st.free.lettoCol = col;
+      st.time = ora;
+    }
+    return detti;
+  });
+  t.true(
+    'a letto, la coperta rifatta si vede anche nelle parole; senza, sono le coperte gialle del nonno',
+    /coperta blu/.test(aLetto[0]) &&
+      !/gialle/.test(aLetto[0]) &&
+      /gialle/.test(aLetto[1]) &&
+      /^Il letto grande/.test(aLetto[2]),
+    aLetto
+  );
   // girare i mobili e l'ingombro che segue il disegno
   const gira = await page.evaluate(async () => {
     const st = G.st,
