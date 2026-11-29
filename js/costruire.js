@@ -1272,6 +1272,32 @@ function serraZolle(lv) {
   return L;
 }
 // ogni serra ha la sua fascia di chiavi; le zolle che mancano (anche dopo un miglioramento) si preparano
+// Prima di questo aggiornamento una serra raccolta col piccone e ripiazzata ripartiva dal livello 1 (e senza braccio),
+// ma le zolle delle aiuole in più restavano. Una volta per serra, prima di togliere le zolle fuori posto, si guarda
+// fin dove arrivano: quello era il suo livello, e glielo si ridà. Se c'è ancora la cassa del braccio, torna anche lui.
+function serraRitrova(st, b) {
+  b.ritrovata = 1;
+  let lv = fLv(b);
+  SERRA_AIUOLE.forEach(([x0, y0], i) => {
+    for (let y = y0; y < y0 + 2; y++)
+      for (let x = x0; x < x0 + 4; x++) if (st.farm[b.ox + x + ',' + y]) lv = Math.max(lv, Math.min(3, i));
+  });
+  const prima = fLv(b),
+    cassa = st.free.built[b.ox + 3 + ',' + 9], // SERRA_CASSA (serra_auto.js)
+    gru = !!(cassa && cassa.id === 'cassa' && !(b.auto && b.auto.gru));
+  if (lv <= prima && !gru) return;
+  b.lv = lv;
+  if (gru) b.auto = Object.assign({}, b.auto, { gru: 1 });
+  if (st === G.st && typeof UI !== 'undefined')
+    setTimeout(
+      () =>
+        UI.toast(
+          `La serra ha ritrovato quello che aveva perso spostandola: livello ${lv}` +
+            (gru ? ', e il braccio a carrucola.' : '.')
+        ),
+      1200
+    );
+}
 function serraPrepara(st, k) {
   const b = st.free.built[k];
   if (!b || b.id !== 'serra') return null;
@@ -1283,6 +1309,7 @@ function serraPrepara(st, k) {
     while (usati.includes(ox)) ox += 20;
     b.ox = ox;
   }
+  if (!b.ritrovata) serraRitrova(st, b);
   const giuste = new Set();
   for (const [x, y] of serraZolle(fLv(b))) {
     const fk = b.ox + x + ',' + y;

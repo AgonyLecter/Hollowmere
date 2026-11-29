@@ -195,6 +195,26 @@ module.exports = async function (t, { browser }) {
   t.true('e ha ancora gli irrigatori', sposta.irr);
   t.eq('le zolle fuori dalle aiuole non restano', sposta.fuori, 0);
   t.eq('e la pianta che c’era passa in un’aiuola', sposta.rape.length, 1);
+  // chi l'aveva già spostata prima dell'aggiornamento: dalle zolle rimaste nella terza aiuola ritrova il livello 2
+  const ritrova = await page.evaluate(() => {
+    const st = G.st,
+      k = Object.keys(st.free.built).find(q => st.free.built[q].id === 'serra'),
+      b = st.free.built[k];
+    b.lv = 1;
+    delete b.ritrovata;
+    st.farm[b.ox + 3 + ',6'] = { w: false, c: null };
+    st.farm[b.ox + 4 + ',7'] = { w: false, c: null };
+    serraPrepara(st, k);
+    const lv = b.lv,
+      zolle = serraZolle(2).every(([x, y]) => st.farm[b.ox + x + ',' + y]);
+    // una volta sola: poi si può scendere senza che torni su
+    b.lv = 1;
+    serraPrepara(st, k);
+    return { lv, zolle, dopo: b.lv };
+  });
+  t.eq('la serra spostata prima dell’aggiornamento ritrova il livello 2', ritrova.lv, 2);
+  t.true('con tutte le zolle della terza aiuola', ritrova.zolle);
+  t.eq('e lo fa una volta sola', ritrova.dopo, 1);
   const mirino = await page.evaluate(() => window.__mirino);
   t.true(
     'nella serra c’è la casellina davanti al giocatore, sull’aiuola',
