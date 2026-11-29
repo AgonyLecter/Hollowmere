@@ -247,7 +247,7 @@ function bmActionBase() {
       }
     }
     const id = it.id,
-      d = { id };
+      d = edificioRipreso(st, { id });
     if (ITEMS[id].tree) d.d = st.day;
     if (id === 'cassa') d.inv = cassaVuota();
     removeItem(id, 1);
@@ -302,6 +302,7 @@ function bmActionBase() {
       return;
     }
     if (!addItem(bd.id, 1)) return;
+    edificioRiposto(st, bd);
     delete W2.built[o.bk];
     rebuildMaps();
     G.map = G.maps.main;
@@ -596,6 +597,7 @@ const FUNC = {
   silos: { lv: ['60 fieno', '150 fieno', '400 fieno'], cap: lv => [60, 150, 400][lv - 1] },
   pozzogrande: { lv: ['raggio 3', 'raggio 4', 'raggio 6'], r: lv => [3, 4, 6][lv - 1] }
 };
+for (const id in FUNC) ITEMS[id].livelli = 3; // free.js: raccolti nello zaino tengono il livello
 const FUNC_UP = {
   2: { money: 1500, c: { legna: 80, pietra: 60, lingotto: 4 } },
   3: { money: 4000, c: { lingotto: 10, lingotto_rame: 1, lingotto_oro: 1 } }
@@ -1270,20 +1272,63 @@ function serraZolle(lv) {
   return L;
 }
 // ogni serra ha la sua fascia di chiavi; le zolle che mancano (anche dopo un miglioramento) si preparano
+// Prima di questo aggiornamento una serra raccolta col piccone e ripiazzata ripartiva dal livello 1 (e senza braccio),
+// ma le zolle delle aiuole in più restavano. Una volta per serra, prima di togliere le zolle fuori posto, si guarda
+// fin dove arrivano: quello era il suo livello, e glielo si ridà. Se c'è ancora la cassa del braccio, torna anche lui.
+function serraRitrova(st, b) {
+  b.ritrovata = 1;
+  let lv = fLv(b);
+  SERRA_AIUOLE.forEach(([x0, y0], i) => {
+    for (let y = y0; y < y0 + 2; y++)
+      for (let x = x0; x < x0 + 4; x++) if (st.farm[b.ox + x + ',' + y]) lv = Math.max(lv, Math.min(3, i));
+  });
+  const prima = fLv(b),
+    cassa = st.free.built[b.ox + 3 + ',' + 9], // SERRA_CASSA (serra_auto.js)
+    gru = !!(cassa && cassa.id === 'cassa' && !(b.auto && b.auto.gru));
+  if (lv <= prima && !gru) return;
+  b.lv = lv;
+  if (gru) b.auto = Object.assign({}, b.auto, { gru: 1 });
+  if (st === G.st && typeof UI !== 'undefined')
+    setTimeout(
+      () =>
+        UI.toast(
+          `La serra ha ritrovato quello che aveva perso spostandola: livello ${lv}` +
+            (gru ? ', e il braccio a carrucola.' : '.')
+        ),
+      1200
+    );
+}
 function serraPrepara(st, k) {
   const b = st.free.built[k];
   if (!b || b.id !== 'serra') return null;
   if (!b.ox) {
-    const usati = Object.values(st.free.built)
+    const usati = [...Object.values(st.free.built), ...((st.free.edificiRiposti || {}).serra || [])]
       .filter(q => q.id === 'serra' && q.ox)
       .map(q => q.ox);
     let ox = SERRA_OX;
     while (usati.includes(ox)) ox += 20;
     b.ox = ox;
   }
+  if (!b.ritrovata) serraRitrova(st, b);
+  const giuste = new Set();
   for (const [x, y] of serraZolle(fLv(b))) {
     const fk = b.ox + x + ',' + y;
+    giuste.add(fk);
     if (!st.farm[fk]) st.farm[fk] = { w: false, c: null };
+  }
+  // zolle fuori dalle aiuole di questo livello (una serra che ha perso livelli, salvataggi vecchi): senza bordo
+  // sembravano terra di un campo esterno. Le vuote spariscono; una pianta passa in una zolla libera delle aiuole
+  // (con l'acqua e il concime che aveva), e se non c'è posto resta dov'è finché non la raccogli.
+  for (const fk of Object.keys(st.farm)) {
+    const x = parseInt(fk, 10);
+    if (!chiaveSerra(fk) || x < b.ox || x >= b.ox + SERRA_W || giuste.has(fk)) continue;
+    const f = st.farm[fk];
+    if (f.c && !f.c.dead) {
+      const libera = [...giuste].find(g => !st.farm[g].c);
+      if (!libera) continue;
+      st.farm[libera] = f;
+    }
+    delete st.farm[fk];
   }
   return b;
 }
@@ -1581,6 +1626,8 @@ Ext.on('freeMorning', st => {
   const ox = new Set();
   for (const k in st.free.built)
     if (st.free.built[k].id === 'serra' && serraPrepara(st, k)) ox.add(st.free.built[k].ox);
+  // una serra raccolta nello zaino tiene le sue zolle: le ritrova quando la ripiazzi (edificiRiposti, free.js)
+  for (const b of (st.free.edificiRiposti || {}).serra || []) if (b.ox) ox.add(b.ox);
   for (const k in st.farm)
     if (chiaveSerra(k)) {
       const x = parseInt(k, 10);

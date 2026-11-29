@@ -55,6 +55,7 @@ e il sito si pubblica così com'è. `package.json` serve solo agli sviluppatori 
 | `mangia` | il giocatore ha mangiato un piatto (`id`) |
 | `porta:intercetta` | il giocatore usa la porta di un edificio del paese (`o`); chi restituisce qualcosa la gestisce |
 | `contenitore` | il giocatore ha cambiato una cassa o una macchina (`k`, `tipo`, `ops`): in cooperativo parte come operazione |
+| `raccoltoSelvatico` | un'erba spontanea è entrata nello zaino (`id`, attrezzo in mano, `fx`, `fy`): con la falce, i semi (`selvatici_semi.js`) |
 | `fatto` | un'azione che conta per la missione comune e per le faccende (`tipo`: annaffia, raccogli, albero, falcia; `n`) |
 | `posta:intercetta` (`Ext.intercetta('posta', a)`) | un messaggio dalla posta (`visite/<pid>`); chi lo gestisce restituisce `true` |
 | `mira` | chi o cosa si può toccare davanti al giocatore (`C`, `ax`, `ay`, `m`): si aggiunge `{ k: 'ext', d, act(), fumetto() }` a `C` |
@@ -77,7 +78,7 @@ e il sito si pubblica così com'è. `package.json` serve solo agli sviluppatori 
   adozione, Segui/Resta, bottega), `contenuti.js` (colture, alberi, animali, ricette aggiunti di recente).
 - **Multiplayer**: `mp.js`, `missions.js`, `chat.js`, `coop.js`, `scambi.js`, `postino.js`, `coop_vivo.js`.
 - **Grafica rifatta**: `grafica.js` (personaggi, edifici, animali, attrezzi, cibi, atmosfera, strutture animate).
-- **Natura**: `natura_flora.js` (colture, alberi, selvatici), `natura_macchine.js` (frantoio, essiccatoio, zangola,
+- **Natura**: `natura_flora.js` (colture, alberi, selvatici), `selvatici_semi.js` (semi delle erbe spontanee dalla falce: le erbe diventano colture della loro stagione), `natura_macchine.js` (frantoio, essiccatoio, zangola,
   alambicco, seminatrice, compostiera, forno a legna: ognuna con la sua animazione), `natura_cucina.js` (ricette che si
   imparano dagli abitanti, da soli o con l'esperienza; effetti dei piatti), `natura_fauna.js` (animali selvatici e
   taccuino del naturalista). La grafica si fa nel punto `arte`; macchine e animali si disegnano con `listaMondo`.

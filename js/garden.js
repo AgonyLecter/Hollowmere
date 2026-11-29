@@ -149,9 +149,13 @@ Object.assign(SG, {
   more: 'un cestino di more',
   camomilla: 'un mazzo di camomilla'
 });
-// Ogni mattina nascono erbe e frutti della stagione, fino a WILD_MAX sparsi per la Valle. Quelli di un'altra
-// stagione appassiscono: prima restavano a terra per sempre, riempivano i posti e d'inverno non nasceva quasi niente.
-const WILD_MAX = 12;
+// Ogni mattina nascono erbe e frutti della stagione, sparsi per la Valle. Quelli di un'altra stagione appassiscono:
+// prima restavano a terra per sempre, riempivano i posti e d'inverno non nasceva quasi niente.
+// Quante: WILD_PER_SPECIE per ogni specie della stagione (almeno WILD_MAX). Prima erano 12 in tutto, anche quando le
+// specie di primavera sono passate da 3 a 11: tarassaco, spugnole e le altre si trovavano una volta ogni tanto.
+const WILD_MAX = 12,
+  WILD_PER_SPECIE = 3;
+const wildTetto = list => Math.max(WILD_MAX, list.length * WILD_PER_SPECIE);
 function wildMorning(st) {
   if (!isFree(st)) return;
   const W2 = st.free,
@@ -163,7 +167,20 @@ function wildMorning(st) {
   }
   let n = Object.values(W2.debris).filter(t => t.startsWith('w_')).length;
   // tanti tentativi: in una Valle piena di campi e sentieri molti posti sono già presi
-  for (let i = 0; i < 40 && n < WILD_MAX; i++) {
+  const tetto = wildTetto(list);
+  // si sceglie la specie che ne ha meno a terra (a parità, a caso): così ognuna si trova, anche se sono tante
+  const quante = {};
+  for (const t of Object.values(W2.debris))
+    if (t.startsWith('w_')) quante[t.slice(2)] = (quante[t.slice(2)] || 0) + 1;
+  // le rare (il tartufo) una sola alla volta: restano un tesoro
+  const raro = id => !!(ITEMS[id] && ITEMS[id].raro);
+  const scegli = () => {
+    const C = list.filter(id => !raro(id) || !quante[id]),
+      min = Math.min(...C.map(id => quante[id] || 0)),
+      L = C.filter(id => (quante[id] || 0) === min);
+    return L[Math.floor(Math.random() * L.length)];
+  };
+  for (let i = 0; i < tetto * 4 && n < tetto; i++) {
     const edge = Math.random() < 0.5,
       x = edge
         ? Math.random() < 0.5
@@ -173,7 +190,9 @@ function wildMorning(st) {
       y = edge ? 6 + Math.floor(Math.random() * 35) : 34 + Math.floor(Math.random() * 8),
       k = fkey(x, y);
     if (W2.debris[k] || W2.built[k] || st.farm[k] || (W2.tiles || {})[k]) continue;
-    W2.debris[k] = 'w_' + list[Math.floor(Math.random() * list.length)];
+    const id = scegli();
+    W2.debris[k] = 'w_' + id;
+    quante[id] = (quante[id] || 0) + 1;
     n++;
   }
 }

@@ -140,6 +140,81 @@ module.exports = async function (t, { browser }) {
   }, auto.ck);
   t.true('tolta la serra, la sua cassa sparisce', tolta.via);
   t.true('e il contenuto arriva nella cassetta delle spedizioni', tolta.posta);
+  // raccolta col piccone e ripiazzata, la serra tiene livello, migliorie e le piante delle aiuole in più;
+  // zolle rimaste fuori dalle aiuole (salvataggi di prima) non restano lì come terra di un campo esterno
+  const sposta = await page.evaluate(async () => {
+    const st = G.st;
+    st.free.built['20,24'] = { id: 'serra', lv: 3, auto: { irr: 1 } };
+    await goMap('main', 20, 26, 0, true);
+    const b = st.free.built['20,24'];
+    serraPrepara(st, '20,24');
+    const fk = b.ox + 9 + ',7';
+    st.farm[fk].c = { t: 'rapa', a: 1, dry: 0 };
+    addItem('piccone', 1);
+    st.sel = st.inv.findIndex(s => s && s.id === 'piccone');
+    G.toolA = null;
+    freeAct(20, 24);
+    const tolta = !st.free.built['20,24'] && countItem('serra') === 1;
+    st.day++;
+    Ext.run('freeMorning', st);
+    const pianta = !!(st.farm[fk] && st.farm[fk].c);
+    st.sel = st.inv.findIndex(s => s && s.id === 'serra');
+    let dove = null;
+    for (let y = 10; y < 40 && !dove; y++)
+      for (let x = 6; x < 60 && !dove; x++) if (ownedAt(x, y) && bigFree('serra', x, y)) dove = [x, y];
+    freeAct(...dove);
+    const k = Object.keys(st.free.built).find(q => st.free.built[q].id === 'serra'),
+      nb = k && st.free.built[k];
+    const lvPrima = nb && nb.lv,
+      irrPrima = !!(nb && nb.auto && nb.auto.irr);
+    // una serra di livello 1 con zolle fuori dalle sue aiuole
+    nb.lv = 1;
+    serraPrepara(st, k);
+    const fuori = Object.keys(st.farm).filter(q => {
+        const x = parseInt(q, 10) - nb.ox,
+          y = +q.split(',')[1];
+        return chiaveSerra(q) && x >= 0 && x < SERRA_W && !serraZolle(1).some(([a, c]) => a === x && c === y);
+      }),
+      rape = Object.keys(st.farm).filter(q => chiaveSerra(q) && st.farm[q].c && st.farm[q].c.t === 'rapa');
+    return {
+      tolta,
+      pianta,
+      k,
+      lv: lvPrima,
+      irr: irrPrima,
+      ok: !!nb,
+      ox: nb && nb.ox === b.ox,
+      fuori: fuori.length,
+      rape
+    };
+  });
+  t.true('col piccone la serra torna nello zaino', sposta.tolta);
+  t.true('nello zaino, le sue piante non spariscono', sposta.pianta);
+  t.true('ripiazzata, ritrova le sue zolle', sposta.ok && sposta.ox);
+  t.eq('ripiazzata, è ancora di livello 3', sposta.lv, 3);
+  t.true('e ha ancora gli irrigatori', sposta.irr);
+  t.eq('le zolle fuori dalle aiuole non restano', sposta.fuori, 0);
+  t.eq('e la pianta che c’era passa in un’aiuola', sposta.rape.length, 1);
+  // chi l'aveva già spostata prima dell'aggiornamento: dalle zolle rimaste nella terza aiuola ritrova il livello 2
+  const ritrova = await page.evaluate(() => {
+    const st = G.st,
+      k = Object.keys(st.free.built).find(q => st.free.built[q].id === 'serra'),
+      b = st.free.built[k];
+    b.lv = 1;
+    delete b.ritrovata;
+    st.farm[b.ox + 3 + ',6'] = { w: false, c: null };
+    st.farm[b.ox + 4 + ',7'] = { w: false, c: null };
+    serraPrepara(st, k);
+    const lv = b.lv,
+      zolle = serraZolle(2).every(([x, y]) => st.farm[b.ox + x + ',' + y]);
+    // una volta sola: poi si può scendere senza che torni su
+    b.lv = 1;
+    serraPrepara(st, k);
+    return { lv, zolle, dopo: b.lv };
+  });
+  t.eq('la serra spostata prima dell’aggiornamento ritrova il livello 2', ritrova.lv, 2);
+  t.true('con tutte le zolle della terza aiuola', ritrova.zolle);
+  t.eq('e lo fa una volta sola', ritrova.dopo, 1);
   const mirino = await page.evaluate(() => window.__mirino);
   t.true(
     'nella serra c’è la casellina davanti al giocatore, sull’aiuola',
