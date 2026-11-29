@@ -892,7 +892,7 @@ const ACT = {
     }
   },
   // interni
-  bed: async () => {
+  bed: async letto => {
     if (G.st.chapter >= 4 && G.st.flags.ch4day === G.st.day && !G.st.flags.festaDone)
       return narr("Stasera c'è la Festa. Non puoi mancare: ti aspettano tutti. Tutti.", { dark: 1 });
     const t = G.st.time,
@@ -904,13 +904,25 @@ const ACT = {
     if (t < 18 * 60) o.push(['Riposa fino alle 18:00', () => rest(18 * 60 - t)]);
     if (!tired) o.push(['Dormi fino a domani', () => endDay(false)]);
     o.push(['Non ancora', null]);
+    // il letto che hai toccato: quello del nonno (con la coperta che gli hai rifatto, se l'hai rifatta) o il letto grande
+    const grande = letto && letto.fid === 'letto',
+      lana = !grande && letto && letto.lana,
+      presto = t < 18 * 60;
     const c = await ask(
       null,
       G.st.day === 1 && G.st.flags.tired
         ? 'Sei sfinit{o|a} dal viaggio. Il letto del nonno sa di lavanda. Dormi fino a domani?'
-        : t < 18 * 60
-          ? "Il letto del nonno. Coperte gialle, che sanno di lavanda. Puoi riposare un po', o dormire fino a domattina."
-          : 'Il letto del nonno. Coperte gialle, che sanno di lavanda. Dormire?',
+        : grande
+          ? presto
+            ? "Il letto grande. Puoi riposare un po', o dormire fino a domattina."
+            : 'Il letto grande. Dormire?'
+          : lana
+            ? presto
+              ? `Il letto del nonno, con la coperta ${lana} che gli hai rifatto. Puoi riposare un po', o dormire fino a domattina.`
+              : `Il letto del nonno, con la coperta ${lana} che gli hai rifatto. Dormire?`
+            : presto
+              ? "Il letto del nonno. Coperte gialle, che sanno di lavanda. Puoi riposare un po', o dormire fino a domattina."
+              : 'Il letto del nonno. Coperte gialle, che sanno di lavanda. Dormire?',
       o.map(a => a[0])
     );
     const f = o[c] && o[c][1];

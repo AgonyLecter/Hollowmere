@@ -138,6 +138,8 @@ function avLook(g, a) {
   if (a.calze && COLORI[a.calze]) L.calze = COLORI[a.calze][1];
   if (a.cravat && COLORI[a.cravat]) L.cravat = COLORI[a.cravat][1];
   if (a.shawl && a.shawl !== 'none' && COLORI[a.shawl]) L.shawl = COLORI[a.shawl][1];
+  // il fiocco rosso fra i capelli (segreti.js: lo ricevi nella Valle)
+  if (a.fiocco === 'rosso') L.fiocco = '#c8302a';
   if (a.hat && a.hat !== 'none') {
     L.hat = a.hat;
     L.hatCol = (COLORI[a.hatCol] || [])[1] || '#5a4632';
@@ -207,6 +209,7 @@ function aspettoHTML(st) {
   <h3>Cappello</h3><p>${opts('hat', CAPPELLI, O.hat)}</p>${a.hat !== 'none' ? `<p>${pal('hatCol')}</p>` : ''}
   <h3>Fazzoletto al collo</h3><p>${pal('cravat')}</p><h3>Calze</h3><p>${pal('calze')}</p>
   ${O.acc.scialle ? `<h3>Scialle di lana</h3><p><button class="btn${!a.shawl || a.shawl === 'none' ? ' on' : ''}" data-av="shawl" data-v="none">Nessuno</button></p><p>${pal('shawl')}</p>` : ''}
+  ${O.acc.fiocco ? `<h3>Fiocco rosso</h3><p><button class="btn${a.fiocco !== 'rosso' ? ' on' : ''}" data-av="fiocco" data-v="none">Nessuno</button> <button class="btn${a.fiocco === 'rosso' ? ' on' : ''}" data-av="fiocco" data-v="rosso">Fra i capelli</button></p>` : ''}
   <p class="small">Colori e cappelli nuovi: da Agatha («Abiti e cappelli»). Colori speciali: al telaio, che si costruisce al banco da lavoro. Con la lana colorata delle tue pecore, al telaio, nascono i colori di lana e lo scialle.</p></div></div>`;
 }
 function aspettoWire(st, again) {

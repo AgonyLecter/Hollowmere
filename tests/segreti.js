@@ -21,6 +21,33 @@ module.exports = async function (t, { browser }) {
       else UI.advance();
     }, 60);
   });
+  // chi rientra nella Valle trova il fiocco rosso: un'offerta per l'Albero, e si porta fra i capelli
+  const fiocco = await page.evaluate(async () => {
+    for (let i = 0; i < 50 && !G.st.free.fiocco; i++) await sleep(100);
+    const st = G.st,
+      dato = countItem('fiocco_rosso') === 1 && !!avOwn(st).acc.fiocco;
+    removeItem('fiocco_rosso', 1);
+    giveItem('peperoncino', 1);
+    giveItem('bacche', 1);
+    const rossi = segRossi();
+    removeItem('peperoncino', 1);
+    removeItem('bacche', 1);
+    giveItem('fiocco_rosso', 1);
+    const senza = heroFrame(avLook(st.g, avOf(st)), 0, null, 0, false).d,
+      con = heroFrame(avLook(st.g, Object.assign(avOf(st), { fiocco: 'rosso' })), 0, null, 0, false).d;
+    return {
+      dato,
+      rossi: rossi.includes('peperoncino') && rossi.includes('bacche') && !rossi.includes('seme_rosso'),
+      disegno: senza.some((v, i) => v !== con[i]),
+      unaVolta: (await sleep(400), countItem('fiocco_rosso') === 1)
+    };
+  });
+  t.true(
+    'rientrando nella Valle si trova il fiocco rosso (una volta sola), da indossare',
+    fiocco.dato && fiocco.unaVolta
+  );
+  t.true('all’Albero va bene qualunque cosa rossa (le bacche, il peperoncino…)', fiocco.rossi);
+  t.true('il fiocco si vede sul personaggio', fiocco.disegno);
   const notte = (k, vuoi, rosso) =>
     page.evaluate(
       async ([k, vuoi, rosso]) => {
@@ -59,14 +86,14 @@ module.exports = async function (t, { browser }) {
       },
       [k, vuoi, rosso]
     );
-  const n0 = await notte(0, ['Entra nel bosco', 'Pomodoro'], 'pomodoro');
+  const n0 = await notte(0, ['Entra nel bosco', 'Fiocco rosso'], null);
   t.true('verso sera Tobia ti invita all’Albero', n0.invitato);
   t.true(
     'prima delle 23 il Varco non si apre; dopo sì, e si entra nel bosco',
     n0.presto === 'main' && n0.bosco === 'wood'
   );
   t.true(
-    'la prima notte: con qualcosa di rosso, l’offerta (e si torna a casa)',
+    'la prima notte: col fiocco rosso (senza il nastro della storia), l’offerta (e si torna a casa)',
     n0.passo === 1 && n0.map === 'main'
   );
   const n1 = await notte(1, ['Entra nel bosco', 'Sette'], null);

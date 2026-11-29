@@ -107,6 +107,11 @@ Ext.on('arredo', o => {
 });
 // le matasse di lana colorata che hai (almeno 2 dello stesso colore)
 const lanaPerLetto = () => TINTE_LANA.filter(k => countItem('lana_' + k) >= 2);
+// a letto: quale letto, e di che colore è la coperta (le parole seguono quella rifatta con la lana)
+const lettoAct = o => {
+  const c = o.fid === 'letto_nonno' && G.st.free && G.st.free.lettoCol;
+  return { act: 'bed', fid: o.fid, lana: c && TINTE[c] ? TINTE[c].lana : null };
+};
 async function lettoMenu(o) {
   const st = G.st,
     L = lanaPerLetto(),
@@ -114,7 +119,7 @@ async function lettoMenu(o) {
   if (L.length) opz.push('Rifai il letto con la lana');
   if (st.free.lettoCol && o.fid === 'letto_nonno') opz.push('Rimetti le coperte gialle');
   opz.push('Niente');
-  if (opz.length === 2) return runAct({ act: 'bed' });
+  if (opz.length === 2) return runAct(lettoAct(o));
   let dormi = false;
   G.cut++;
   try {
@@ -146,7 +151,7 @@ async function lettoMenu(o) {
   } finally {
     G.cut--;
   }
-  if (dormi) runAct({ act: 'bed' });
+  if (dormi) runAct(lettoAct(o));
 }
 // il letto grande dei mobili nuovi adesso fa dormire anche lui
 // (prima diceva: «per dormire, il letto del nonno è quello che conosci»)

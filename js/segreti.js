@@ -114,7 +114,9 @@ const SEG_INVITO = [
   }
 ];
 const SEG_ROSSI = [
+  'fiocco_rosso',
   'nastro',
+  'bacche',
   'lana_rosso',
   'colorante_rosso',
   'pomodoro',
@@ -127,6 +129,16 @@ const SEG_ROSSI = [
   'lamponi',
   'mela'
 ];
+// le cose rosse che hai in tasca: quelle della lista, e qualunque altra cosa rossa di nome (non i doni dell'Albero)
+const segRossi = () => {
+  const L = SEG_ROSSI.filter(id => ITEMS[id] && countItem(id) > 0);
+  for (const id in ITEMS) {
+    const it = ITEMS[id];
+    if (L.includes(id) || it.premio || it.nonno || countItem(id) <= 0) continue;
+    if (/_rosso$/.test(id) || /\bross[aoie]\b/i.test(it.n || '')) L.push(id);
+  }
+  return L;
+};
 const segInvitoAttivo = st => {
   const A = st.free.segreti && st.free.segreti.albero;
   return !!(A && A.invito === st.day && A.passo < 3);
@@ -250,7 +262,7 @@ async function segRito() {
       await narr('Fra le radici, le teste. Aprono gli occhi tutte insieme. Ti guardano le mani.', {
         dark: 1
       });
-      const rossi = SEG_ROSSI.filter(id => ITEMS[id] && countItem(id) > 0);
+      const rossi = segRossi();
       if (!rossi.length) {
         A.invito = null;
         A.ultima = st.day;
@@ -408,6 +420,15 @@ Object.assign(ITEMS, {
     v: 0,
     d: 'Caldo come una brace. Non si pianta: dicono che, piantato, crescerebbe un Albero. Si tiene.'
   },
+  // il fiocco rosso: chi torna nella Valle lo trova sul cuscino (una volta). Si porta fra i capelli
+  // (☰ → Aspetto), e vale come offerta all'Albero anche per chi il nastro della storia non l'ha più
+  fiocco_rosso: {
+    n: 'Fiocco rosso',
+    t: 'res',
+    premio: 1,
+    v: 0,
+    d: 'Un fiocco di raso rosso, annodato stretto. Si porta fra i capelli (☰ → Aspetto). Il rosso, qui, è il colore di chi ha detto no.'
+  },
   scheggia_albero: {
     n: "Scheggia dell'Albero",
     t: 'res',
@@ -442,6 +463,30 @@ Ext.on('arte', () => {
     }
     ICON[id] = c;
   }
+  // il fiocco: due cappi e il nodo, con le code
+  const [c, x] = mk(32, 32),
+    R = (col, ...q) => {
+      x.fillStyle = col;
+      for (let i = 0; i < q.length; i += 4) x.fillRect(q[i], q[i + 1], q[i + 2], q[i + 3]);
+    };
+  R('#1a0806', 4, 7, 10, 14, 18, 7, 10, 14, 13, 11, 6, 8, 11, 18, 4, 9, 17, 18, 4, 9);
+  R('#a01e14', 5, 8, 8, 12, 19, 8, 8, 12, 12, 19, 2, 7, 18, 19, 2, 7);
+  R('#c8302a', 6, 9, 6, 9, 20, 9, 6, 9, 14, 12, 4, 6);
+  R('#ff6a4a', 7, 10, 3, 2, 21, 10, 3, 2, 15, 13, 2, 2);
+  ICON.fiocco_rosso = c;
+});
+// chi rientra nella Valle (anche chi ha già finito la storia, e magari il nastro l'ha sepolto) trova il fiocco
+Ext.on('mpTick', () => {
+  const st = G.st;
+  if (!st || !isFree(st) || G.visit || !st.free || st.free.fiocco) return;
+  if (G.mode !== 'game' || G.cut || UI.busy()) return;
+  st.free.fiocco = 1;
+  giveItem('fiocco_rosso', 1);
+  avOwn(st).acc.fiocco = 1;
+  UI.toast(
+    'Sul cuscino c’è un fiocco rosso, annodato stretto. Nessuno sa chi l’ha lasciato. Puoi portarlo fra i capelli (☰ → Aspetto).'
+  );
+  if (typeof NET !== 'undefined') NET.save(st);
 });
 
 // ================= 2) LE CURIOSITÀ =================
