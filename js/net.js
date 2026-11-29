@@ -357,7 +357,7 @@ const NET = {
     LS.set(isFree(r) ? 'hm_free' : 'hm_save', JSON.stringify(r));
     this.aperta(r);
     this.base.ok = true;
-    startFrom(r);
+    Ext.intercetta('caricaPartita', r); // main.js la apre (startFrom)
     return false;
   },
   async register(name) {

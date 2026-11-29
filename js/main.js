@@ -258,6 +258,11 @@ async function piuRecente(st, valle) {
   const r = await NET.load(st.pid);
   return r && (!valle || r.free) && (r.ts || 0) > (st.ts || 0) ? r : st;
 }
+// la partita online scelta al posto di quella di questo dispositivo (net.js, conflitto)
+Ext.on('caricaPartita', st => {
+  startFrom(st);
+  return true;
+});
 async function startFrom(st) {
   G.coach = null;
   G.amb = null;
