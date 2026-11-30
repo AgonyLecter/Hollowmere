@@ -84,7 +84,9 @@ e il sito si pubblica così com'è. `package.json` serve solo agli sviluppatori 
   taccuino del naturalista). La grafica si fa nel punto `arte`; macchine e animali si disegnano con `listaMondo`.
 - **L'Ingegnere**: `ingegnere.js` (arriva dopo il primo automatismo della serra; carro-officina, bottega, chiave inglese,
   congegni montati sugli incroci fra le zolle in `st.free.auto`: irrigatori interrati alle 7, braccio raccoglitore dalle 8
-  verso la cassa collegata); disegni in `tools/pixel/ingegnere_abbozzo.py` → `js/ingegnere_mano.js`.
+  verso la sua cassa, che nasce accanto quando lo monti: `built[k].braccio`); disegni in `tools/pixel/ingegnere_abbozzo.py` →
+  `js/ingegnere_mano.js`. `robottino.js`: il robottino a molla (si posa a terra, si programma con la chiave: da quale
+  cassa prende, in quale porta, cosa; un giro ogni 10 minuti dalle 6 alle 22, stato in `st.free.robot`).
 - **L'Emporio**: `emporio.js` (l'interno dell'emporio di Agatha: mappa 'store', merce sugli scaffali da toccare, Agatha dietro
   il bancone nella Valle tranne il sabato; disegni in `tools/pixel/emporio_abbozzo.py` → `js/emporio_mano.js`).
 - **La fucina**: `fucina.js` (l'interno della fucina di Brom: mappa 'forge', incudine → forgeMenu, tavolo da disegno →
